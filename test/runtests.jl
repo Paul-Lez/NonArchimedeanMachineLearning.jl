@@ -36,6 +36,7 @@ using NonArchimedeanMachineLearning
         include("value_transforms.jl")
         include("test_doo.jl")
         include("dag_mcts.jl")
+        include("tree.jl")
     end
 
     @testset "Visualization" begin

@@ -33,6 +33,7 @@ include("optimization/optimizers/tree_search/value_transforms.jl")
 include("optimization/optimizers/tree_search/mcts.jl")
 include("optimization/optimizers/tree_search/doo.jl")
 include("optimization/optimizers/tree_search/dag_mcts.jl")
+include("optimization/optimizers/tree_search/tree.jl")
 include("statistics/frechet.jl")
 include("statistics/least_squares.jl")
 include("visualization/loss_landscape.jl")
@@ -114,6 +115,17 @@ export DAGMCTSConfig, DAGMCTSState, DAGMCTSPathState
 export DAGMCTSVariant, PathStatsDAGMCTS, NodeStatsDAGMCTS
 export dag_mcts_descent, dag_mcts_descent_init
 export get_dag_stats, print_dag_stats, verify_transposition_table
+
+# From optimization/optimizers/tree_search/tree.jl
+export AbstractNode, AbstractDag, Node, FlattenedDag, FlattenedMCTSDag, FlattenedMCTSNode
+export get_nodes, get_static_size, get_parents, get_children, set_parents!, set_children!
+export get_node, set_node!, remove_node!, check_node, check_index
+export mk_empty_flattened_dag, mk_node_with_index, mk_node, mk_dag_from_root
+export get_state, set_state!, add_child!, restrict_to_span!
+export get_value, set_value!, get_visits, set_visits!, get_index, set_index!
+export get_parent, set_parent!, is_terminal, set_terminal!, is_solved, set_solved!
+export is_expanded, set_expanded!, get_evaluation, set_evaluation!
+export expand!, select_path, check_solved!, backpropagate!, run_mcts
 
 # From statistics/frechet.jl
 export frechet_mean
