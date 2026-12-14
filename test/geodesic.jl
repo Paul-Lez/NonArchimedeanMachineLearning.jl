@@ -107,8 +107,8 @@ using NonArchimedeanMachineLearning
     )
 
     @testset "sample_loss_landscape evaluates valuation radii downstream" begin
-        S = typeof(ValuedFieldPoint(K(0)))
-        linear = LinearPolynomial([ValuedFieldPoint(K(1))], ValuedFieldPoint(K(0)))
+        S = typeof(PadicValuedFieldElem(K(0)))
+        linear = LinearPolynomial([PadicValuedFieldElem(K(1))], PadicValuedFieldElem(K(0)))
         linear_eval = batch_evaluate_init(linear, ValuationPolydisc{S, Float64, 1})
         tree = ConvexHullTree(
             [d2, d1],

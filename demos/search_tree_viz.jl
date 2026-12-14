@@ -17,7 +17,7 @@ l3 = LinearPolynomial([K(-1), K(0), K(1)], K(-2))   # c - a - 2
 f = LinearAbsolutePolynomialSum([l1, l2, l3])
 
 # Build loss directly from the function (no model/data needed)
-VP = ValuationPolydisc{ValuedFieldPoint{2,20,PadicFieldElem}, Int, 3}
+VP = ValuationPolydisc{PadicValuedFieldElem, Int, 3}
 batch_eval = batch_evaluate_init(f, VP)
 loss = Loss(
     batch_eval,

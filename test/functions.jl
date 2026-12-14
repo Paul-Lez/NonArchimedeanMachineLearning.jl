@@ -160,7 +160,7 @@ end
         @test NAML.partial_gradient(NAML.Constant{PadicFieldElem}(3.0), tangent, [1]) == [0.0]
     end
 
-    @testset "ValuedFieldPoint lifting adapters preserve exact values" begin
+    @testset "PadicValuedFieldElem lifting adapters preserve exact values" begin
         p_vfp = ValuationPolydisc([K(1)], [1])
         direction_vfp = ValuationPolydisc([K(1)], [2])
         tangent_vfp = ValuationTangent(p_vfp, direction_vfp, [1])

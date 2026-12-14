@@ -39,65 +39,47 @@ end
 @doc raw"""
     ValuationPolydisc(center::Vector{PadicFieldElem}, radius::Vector{T}) where T
 
-This constructor extracts the prime and precision from the field and creates a
-`ValuationPolydisc{ValuedFieldPoint{P,Prec,PadicFieldElem},T,N}` where `P` and `Prec`
-are type parameters available at compile time.
+Wrap each center element in `PadicValuedFieldElem` and return a
+`ValuationPolydisc{PadicValuedFieldElem,T,N}`.
 
 # Example
 ```julia
 K = PadicField(2, 20)
 p = ValuationPolydisc([K(1), K(2)], [0, 0])
-# Creates ValuationPolydisc{ValuedFieldPoint{2,20,PadicFieldElem}, Int, 2}
+# Creates ValuationPolydisc{PadicValuedFieldElem, Int, 2}
 ```
 """
 function ValuationPolydisc(center::Vector{PadicFieldElem}, radius::Vector{T}) where {T}
     N = length(center)
     @assert length(radius) == N "center and radius must have the same length"
     @assert 0 < N "The polydisc can't have dimension 0"
-
-    # Extract prime and precision from the field
-    K = Base.parent(first(center))
-    P = Int(Nemo.prime(K))
-    Prec = Int(Oscar.precision(K))
-
-    # Wrap elements in ValuedFieldPoint
-    wrapped_center = tuple([ValuedFieldPoint{P, Prec, PadicFieldElem}(c) for c in center]...)
+    wrapped_center = tuple([PadicValuedFieldElem(c) for c in center]...)
     wrapped_radius = tuple(radius...)
-
-    return ValuationPolydisc{ValuedFieldPoint{P, Prec, PadicFieldElem}, T, N}(wrapped_center, wrapped_radius)
+    return ValuationPolydisc{PadicValuedFieldElem, T, N}(wrapped_center, wrapped_radius)
 end
 
 @doc raw"""
     ValuationPolydisc(K::PadicField, center::Vector{PadicFieldElem}, radius::Vector{T}) where T
 
 Constructor for ValuationPolydisc that accepts an explicit field parameter.
-This is useful for creating 0-dimensional polydiscs with ValuedFieldPoint wrapping.
+This is useful for creating 0-dimensional polydiscs with PadicValuedFieldElem wrapping.
 
 # Example
 ```julia
 K = PadicField(2, 20)
 p = ValuationPolydisc(K, Vector{PadicFieldElem}(), Vector{Int}())
-# Creates ValuationPolydisc{ValuedFieldPoint{2,20,PadicFieldElem}, Int, 0}
+# Creates ValuationPolydisc{PadicValuedFieldElem, Int, 0}
 ```
 """
 function ValuationPolydisc(K::PadicField, center::Vector{PadicFieldElem}, radius::Vector{T}) where {T}
     N = length(center)
     @assert length(radius) == N "center and radius must have the same length"
-
-    # Extract prime and precision from the field
-    P = Int(Nemo.prime(K))
-    Prec = Int(Oscar.precision(K))
-
     if N == 0
-        # Return empty polydisc with ValuedFieldPoint type
-        return ValuationPolydisc{ValuedFieldPoint{P, Prec, PadicFieldElem}, T, 0}(tuple(), tuple())
+        return ValuationPolydisc{PadicValuedFieldElem, T, 0}(tuple(), tuple())
     end
-
-    # Wrap elements in ValuedFieldPoint
-    wrapped_center = tuple([ValuedFieldPoint{P, Prec, PadicFieldElem}(c) for c in center]...)
+    wrapped_center = tuple([PadicValuedFieldElem(c) for c in center]...)
     wrapped_radius = tuple(radius...)
-
-    return ValuationPolydisc{ValuedFieldPoint{P, Prec, PadicFieldElem}, T, N}(wrapped_center, wrapped_radius)
+    return ValuationPolydisc{PadicValuedFieldElem, T, N}(wrapped_center, wrapped_radius)
 end
 
 @doc raw"""
@@ -347,25 +329,11 @@ Return the prime number of the p-adic field underlying the polydisc.
 Integer prime ``p`` such that the base ring is ``\mathbb{Q}_p`` or an extension thereof
 """
 function prime(p::ValuationPolydisc)
-    return Nemo.prime(p.center[1].parent)
+    return Nemo.prime(parent(p.center[1]))
 end
 
-@doc raw"""
-    prime(p::ValuationPolydisc{ValuedFieldPoint{P,Prec,S},T,N}) where {P,Prec,S,T,N}
-
-Return the prime of a polydisc with ValuedFieldPoint elements.
-
-This is a compile-time constant when using ValuedFieldPoint, enabling
-optimizations in hot-path functions like `children()`.
-
-# Returns
-`Int`: The prime `P` (compile-time constant)
-"""
-@inline prime(p::ValuationPolydisc{
-    ValuedFieldPoint{P, Prec, S}, T, N}) where {P, Prec, S, T, N} = P
-
 function base_field(p::ValuationPolydisc)
-    return p.center[1].parent
+    return parent(p.center[1])
 end
 
 # @doc raw"""
@@ -517,61 +485,6 @@ function children(p::ValuationPolydisc{S, T, N}, degree = 1) where {S, T, N}
     return output
 end
 
-@doc raw"""
-    children(p::ValuationPolydisc{ValuedFieldPoint{P,Prec,PFE},T,N}, degree=1) where {P,Prec,PFE,T,N}
-
-Specialized version of `children()` for `ValuedFieldPoint` that leverages compile-time prime.
-
-This version benefits from having `P` available at compile time, allowing the compiler to
-optimize loops and potentially unroll iterations for small primes.
-"""
-function children(p::ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N},
-        degree = 1) where {P, Prec, PFE, T, N}
-    @req dim(p) >= degree "degree exceeding dimension of polydisc"
-    output = Vector{ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N}}()
-    # Only produce children along dimensions where precision > radius
-    valid_dims = [i for i in 1:N if Prec > p.radius[i]]
-    length(valid_dims) < degree && return output
-    sizehint!(output, binomial(length(valid_dims), degree) * P^degree)
-    K = Base.parent(p.center[1].elem)
-    # Create prime as ValuedFieldPoint
-    prime_as_valued = ValuedFieldPoint{P, Prec, PFE}(K(P))
-    # Pre-compute prime powers for each radius value to avoid repeated exponentiation
-    prime_powers = ntuple(i -> prime_as_valued ^ p.radius[i], N)
-    # Pre-compute the residue class product iterator once (avoids allocating [0:P-1 for ...] per combination)
-    # P is compile-time constant, so this loop bound is known at compile time
-    residue_product = Iterators.product(ntuple(_ -> 0:(P - 1), degree)...)
-    # iterate over all possible lists that have precisely degree times the value 1 and 0 everywhere else
-    for combination_indices in AbstractAlgebra.combinations(length(valid_dims), degree)
-        coordinatesToShrink = [valid_dims[j] for j in combination_indices]
-        # Pre-compute mapping: shrink_idx[i] = position in coordinatesToShrink, or 0 if not shrunk
-        # This replaces the O(degree) findfirst call in the inner loop
-        shrink_idx = ntuple(N) do i
-            for (j, c) in enumerate(coordinatesToShrink)
-                c == i && return j
-            end
-            return 0
-        end
-        # a "unit shrink" along a radius is the same as increasing the valuation
-        # measure of the radius by 1
-        new_radius = ntuple(i -> shrink_idx[i] > 0 ? p.radius[i] + 1 : p.radius[i], N)
-
-        # We can shrink along various centers so we need to be sure to include them all
-        for radius_changes in residue_product
-            new_center = ntuple(N) do i
-                si = shrink_idx[i]
-                if si > 0
-                    p.center[i] + radius_changes[si] * prime_powers[i]
-                else
-                    p.center[i]
-                end
-            end
-            push!(output, ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N}(new_center, new_radius))
-        end
-    end
-    return output
-end
-
 # TODO: this should also work when the valuation is negative...
 
 @doc raw"""
@@ -635,54 +548,6 @@ function children_along_branches(
             end
         end
         push!(output, ValuationPolydisc{S, T, N}(new_center, new_radius))
-    end
-    return output
-end
-
-@doc raw"""
-    children_along_branches(p::ValuationPolydisc{ValuedFieldPoint{P,Prec,PFE},T,N}, branch_indices; skip_saturated=true) where {P,Prec,PFE,T,N}
-
-Specialized version of `children_along_branches()` for `ValuedFieldPoint` that leverages compile-time prime.
-"""
-function children_along_branches(
-        p::ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N},
-        branch_indices;
-        skip_saturated::Bool = true
-) where {P, Prec, PFE, T, N}
-    requested_branches = collect(Int, branch_indices)
-
-    output = Vector{ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N}}()
-    branches = skip_saturated ?
-               [i for i in requested_branches if Prec > p.radius[i]] :
-               requested_branches
-    isempty(branches) && return output
-    skip_saturated || Prec > maximum(p.radius[i] for i in branches) || return output
-
-    degree = length(branches)
-    sizehint!(output, P^degree)
-    K = Base.parent(p.center[1].elem)
-    prime_as_valued = ValuedFieldPoint{P, Prec, PFE}(K(P))
-    # Map each coordinate to its slot in branches, or 0 if it is not shrunk.
-    shrink_idx = ntuple(N) do i
-        for (j, c) in enumerate(branches)
-            c == i && return j
-        end
-        return 0
-    end
-    new_radius = ntuple(i -> shrink_idx[i] > 0 ? p.radius[i] + 1 : p.radius[i], N)
-    prime_powers = ntuple(j -> prime_as_valued ^ p.radius[branches[j]], degree)
-    residue_product = Iterators.product(ntuple(_ -> 0:(P - 1), degree)...)
-
-    for radius_changes in residue_product
-        new_center = ntuple(N) do i
-            si = shrink_idx[i]
-            if si > 0
-                p.center[i] + radius_changes[si] * prime_powers[si]
-            else
-                p.center[i]
-            end
-        end
-        push!(output, ValuationPolydisc{ValuedFieldPoint{P, Prec, PFE}, T, N}(new_center, new_radius))
     end
     return output
 end

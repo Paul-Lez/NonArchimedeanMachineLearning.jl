@@ -8,7 +8,7 @@ using NonArchimedeanMachineLearning
     prec = 20
     K = PadicField(2, prec)
 
-    # Helper to create polydiscs without auto-wrapping to ValuedFieldPoint
+    # Helper to create polydiscs without auto-wrapping to PadicValuedFieldElem
     make_polydisc(centers,
         radii) = ValuationPolydisc{PadicFieldElem, Int, length(centers)}(tuple(centers...), tuple(radii...))
 
@@ -189,7 +189,7 @@ using NonArchimedeanMachineLearning
         poly = x^2 + K(1)
 
         # Create VFP evaluator (should use LambdaEvaluator with derivative)
-        VFP = ValuedFieldPoint{2, 20, PadicFieldElem}
+        VFP = PadicValuedFieldElem
         eval_typed = batch_evaluate_init(poly, ValuationPolydisc{VFP, Int, 1})
 
         # Use VFP-wrapped polydisc for VFP evaluator

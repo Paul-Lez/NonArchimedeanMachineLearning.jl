@@ -102,7 +102,7 @@ using NonArchimedeanMachineLearning
         expected_centers = [(L(a), L(0), L(b)) for a in (0, 2) for b in (0, 2)]
         @test all(ec -> any(c -> c.center == ec, ch_branches), expected_centers)
 
-        # The vector constructor auto-wraps centers, exercising the ValuedFieldPoint path.
+        # The vector constructor auto-wraps centers, exercising the PadicValuedFieldElem path.
         wrapped_parent = ValuationPolydisc([L(0), L(0), L(0)], [1, 1, 1])
         wrapped_children = children_along_branches(wrapped_parent, (2, 3))
         @test length(wrapped_children) == 4

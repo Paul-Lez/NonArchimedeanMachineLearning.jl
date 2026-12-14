@@ -265,18 +265,18 @@ function MPE_loss_init(
 end
 
 #################################################
-# Lifting Dispatch: model{S} + ValuedFieldPoint{P,Prec,S} data
+# Lifting Dispatch: model{S} + PadicValuedFieldElem data
 #################################################
 #
-# When users define models with type S but data is auto-wrapped to ValuedFieldPoint{P,Prec,S},
-# these methods eagerly lift the evaluator to ValuedFieldPoint at creation time.
+# When users define models with type S but data is auto-wrapped to PadicValuedFieldElem,
+# these methods eagerly lift the evaluator to PadicValuedFieldElem at creation time.
 
 function MPE_loss_init(model::AbstractModel{S},
-        data::Vector{Tuple{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}, U}},
-        power::Int) where {S, P, Prec, T, N, U}
+        data::Vector{Tuple{ValuationPolydisc{PadicValuedFieldElem, T, N}, U}},
+        power::Int) where {S, T, N, U}
     full_dim = length(model.param_info)
     model_eval = batch_evaluate_init(model, ValuationPolydisc{
-        ValuedFieldPoint{P, Prec, S}, T, full_dim})
+        PadicValuedFieldElem, T, full_dim})
 
     function MPE_compute(params::Vector{<:ValuationPolydisc})
         return [1 / length(data) *
@@ -295,11 +295,11 @@ function MPE_loss_init(model::AbstractModel{S},
 end
 
 function MSE_loss_init(model::AbstractModel{S},
-        data::Vector{Tuple{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}, U}}) where {
-        S, P, Prec, T, N, U}
+        data::Vector{Tuple{ValuationPolydisc{PadicValuedFieldElem, T, N}, U}}) where {
+        S, T, N, U}
     full_dim = length(model.param_info)
     model_eval = batch_evaluate_init(model, ValuationPolydisc{
-        ValuedFieldPoint{P, Prec, S}, T, full_dim})
+        PadicValuedFieldElem, T, full_dim})
 
     function MSE_compute(params::Vector{<:ValuationPolydisc})
         return [1 / length(data) *

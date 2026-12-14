@@ -72,7 +72,7 @@ using NonArchimedeanMachineLearning
     @testset "Transposition Table - Basic Operations" begin
         # Test get_or_create_node!
         # Note: Polydisc equality uses STRICT inequality: v(center_diff) > radius
-        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1}, DAGMCTSNode{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1}}()
+        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{PadicValuedFieldElem, Int64, 1}, DAGMCTSNode{PadicValuedFieldElem, Int64, 1}}()
 
         p1 = ValuationPolydisc([K(1)], [2])
 
@@ -102,7 +102,7 @@ using NonArchimedeanMachineLearning
 
     @testset "Transposition Table - Parent Linking (track_parents=true)" begin
         # Use 2D to create truly different parent nodes via different refinement paths
-        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 2}, DAGMCTSNode{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 2}}()
+        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{PadicValuedFieldElem, Int64, 2}, DAGMCTSNode{PadicValuedFieldElem, Int64, 2}}()
 
         # Start with a root polydisc
         root = ValuationPolydisc([K(0), K(0)], [0, 0])
@@ -137,7 +137,7 @@ using NonArchimedeanMachineLearning
     end
 
     @testset "Transposition Table - No Parent Tracking (track_parents=false)" begin
-        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 2}, DAGMCTSNode{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 2}}()
+        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{PadicValuedFieldElem, Int64, 2}, DAGMCTSNode{PadicValuedFieldElem, Int64, 2}}()
 
         child_p = ValuationPolydisc([K(0), K(0)], [1, 1])
 
@@ -179,8 +179,8 @@ using NonArchimedeanMachineLearning
         node3 = DAGMCTSNode(p3)
 
         # Create a dummy state for backpropagation best-node tracking
-        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1}, DAGMCTSNode{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1}}()
-        dummy_state = DAGMCTSState{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1}(node1, table, 0, nothing, -Inf, nothing, 0, nothing, Inf, nothing)
+        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{PadicValuedFieldElem, Int64, 1}, DAGMCTSNode{PadicValuedFieldElem, Int64, 1}}()
+        dummy_state = DAGMCTSState{PadicValuedFieldElem, Int64, 1}(node1, table, 0, nothing, -Inf, nothing, 0, nothing, Inf, nothing)
 
         path = [node1, node2, node3]
         value = 0.75
@@ -214,7 +214,7 @@ using NonArchimedeanMachineLearning
 
         poly = AbsolutePolynomialSum([x[1]^2])
         batch_eval = batch_evaluate_init(
-            poly, ValuationPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1})
+            poly, ValuationPolydisc{PadicValuedFieldElem, Int64, 1})
 
         function loss_eval(params::Vector)
             return batch_eval(params)
@@ -256,7 +256,7 @@ using NonArchimedeanMachineLearning
         R, x = polynomial_ring(K, ["x"])
         poly = AbsolutePolynomialSum([x[1]^2])
         batch_eval = batch_evaluate_init(
-            poly, ValuationPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1})
+            poly, ValuationPolydisc{PadicValuedFieldElem, Int64, 1})
 
         function loss_eval(params::Vector)
             return batch_eval(params)
@@ -304,7 +304,7 @@ using NonArchimedeanMachineLearning
         R, x = polynomial_ring(K, ["x"])
         poly = AbsolutePolynomialSum([x[1]^2])
         batch_eval = batch_evaluate_init(
-            poly, ValuationPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1})
+            poly, ValuationPolydisc{PadicValuedFieldElem, Int64, 1})
 
         function mcts_loss_eval(params::Vector)
             return batch_eval(params)
@@ -374,7 +374,7 @@ using NonArchimedeanMachineLearning
         terminal_p = ValuationPolydisc([K_low(0)], [3])
         terminal_node = DAGMCTSNode(terminal_p)
 
-        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{ValuedFieldPoint{2, 3, PadicFieldElem}, Int64, 1}, DAGMCTSNode{ValuedFieldPoint{2, 3, PadicFieldElem}, Int64, 1}}()
+        table = Dict{NonArchimedeanMachineLearning.HashedPolydisc{PadicValuedFieldElem, Int64, 1}, DAGMCTSNode{PadicValuedFieldElem, Int64, 1}}()
         table[NonArchimedeanMachineLearning.HashedPolydisc(terminal_p)] = terminal_node
         config = DAGMCTSConfig(num_simulations=10)
 
@@ -479,7 +479,7 @@ using NonArchimedeanMachineLearning
         K_low = PadicField(2, 3)
         R_low, x_low = polynomial_ring(K_low, ["x"])
         poly_low = AbsolutePolynomialSum([x_low[1]^2])
-        PT = ValuationPolydisc{ValuedFieldPoint{2, 3, PadicFieldElem}, Int64, 1}
+        PT = ValuationPolydisc{PadicValuedFieldElem, Int64, 1}
         batch_eval_low = batch_evaluate_init(poly_low, PT)
 
         loss_low = Loss(
@@ -514,7 +514,7 @@ using NonArchimedeanMachineLearning
         K_low = PadicField(2, 3)
         R_low, x_low = polynomial_ring(K_low, ["x"])
         poly_low = AbsolutePolynomialSum([x_low[1]^2])
-        PT = ValuationPolydisc{ValuedFieldPoint{2, 3, PadicFieldElem}, Int64, 1}
+        PT = ValuationPolydisc{PadicValuedFieldElem, Int64, 1}
         batch_eval_low = batch_evaluate_init(poly_low, PT)
 
         loss_low = Loss(
@@ -551,7 +551,7 @@ using NonArchimedeanMachineLearning
         K_low = PadicField(2, 3)
         R_low, x_low = polynomial_ring(K_low, ["x"])
         poly_low = AbsolutePolynomialSum([x_low[1]^2])
-        PT = ValuationPolydisc{ValuedFieldPoint{2, 3, PadicFieldElem}, Int64, 1}
+        PT = ValuationPolydisc{PadicValuedFieldElem, Int64, 1}
         batch_eval_low = batch_evaluate_init(poly_low, PT)
 
         loss_low = Loss(

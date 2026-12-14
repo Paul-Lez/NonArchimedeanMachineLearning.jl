@@ -145,7 +145,7 @@ function _build_d3_arrays(nodes_vec, children_vec, depths)
 
         # Polydisc info (used in both label and tooltip)
         p = _polydisc(node)
-        c_strs = [_truncate_padic(string(c isa ValuedFieldPoint ? unwrap(c) : c))
+        c_strs = [_truncate_padic(string(c isa ValuedFieldElem ? unwrap(c) : c))
                   for c in center(p)]
         r_strs = [string(r) for r in radius(p)]
         center_str = Base.join(c_strs, ", ")
