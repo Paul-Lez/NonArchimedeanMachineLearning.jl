@@ -122,6 +122,7 @@ Configuration parameters for the MCTS optimizer.
   (`VisitCount`, `BestValue`, or `BestLoss`)
 - `persist_tree::Bool`: If true, reuse the subtree rooted at the selected child
   across steps (default: true)
+- `use_flattened_tree::Bool`: Run the experimental flattened search with `BestLoss`
 """
 struct MCTSConfig <: AbstractOptimConfig
     num_simulations::Int
@@ -133,6 +134,17 @@ struct MCTSConfig <: AbstractOptimConfig
     value_transform::Function
     selection_mode::SelectionMode
     persist_tree::Bool
+    use_flattened_tree::Bool
+end
+
+function MCTSConfig(
+        num_simulations, exploration_constant, degree, max_children, strict,
+        start_branch, value_transform, selection_mode, persist_tree
+)
+    return MCTSConfig(
+        num_simulations, exploration_constant, degree, max_children, strict,
+        start_branch, value_transform, selection_mode, persist_tree, false
+    )
 end
 
 @doc raw"""
@@ -148,9 +160,10 @@ Create an MCTS configuration with default settings.
 - `strict::Bool=false`: Whether to use single-branch descent
 - `start_branch::Int=1`: Branch to descend along first in strict mode
 - `value_transform::Function=sigmoid_transform()`: Loss to value transformation (see `sigmoid_transform`, `tanh_transform`, `negation_transform`)
-- `selection_mode::SelectionMode=VisitCount`: Child selection strategy
-  (`VisitCount`, `BestValue`, or `BestLoss`)
+- `selection_mode::SelectionMode`: Child selection strategy. Defaults to `VisitCount`
+  for the standard search and `BestLoss` for the flattened search.
 - `persist_tree::Bool=true`: If true, reuse subtree across optimization steps
+- `use_flattened_tree::Bool=false`: Enable the flattened search prototype, which requires `BestLoss`
 """
 function MCTSConfig(;
         num_simulations::Int = 100,
@@ -160,7 +173,8 @@ function MCTSConfig(;
         strict::Bool = false,
         start_branch::Int = 1,
         value_transform::Function = DEFAULT_VALUE_TRANSFORM,
-        selection_mode::SelectionMode = VisitCount,
+        use_flattened_tree::Bool = false,
+        selection_mode::SelectionMode = use_flattened_tree ? BestLoss : VisitCount,
         persist_tree::Bool = true
 )
     @req start_branch >= 1 "start_branch must be positive"
@@ -173,7 +187,8 @@ function MCTSConfig(;
         start_branch,
         value_transform,
         selection_mode,
-        persist_tree
+        persist_tree,
+        use_flattened_tree
     )
 end
 
@@ -262,24 +277,7 @@ function expand_node!(node::MCTSNode{S, T, N}, config::MCTSConfig) where {S, T, 
         return
     end
 
-    # Generate children using the same function as other optimizers
-    if config.strict
-        # In strict mode, we would need to track branch index
-        # For now, use degree=1 single coordinate children
-        child_polydiscs = children(node.polydisc, 1)
-    else
-        child_polydiscs = children(node.polydisc, config.degree)
-    end
-
-    # Optionally limit the number of children
-    if !isnothing(config.max_children) && length(child_polydiscs) > config.max_children
-        # Randomly sample children (could be improved with heuristics)
-        indices = randperm(length(child_polydiscs))[1:config.max_children]
-        child_polydiscs = child_polydiscs[indices]
-    end
-
-    # Create child nodes
-    for polydisc in child_polydiscs
+    for polydisc in _mcts_child_polydiscs(node.polydisc, config)
         child_node = MCTSNode(polydisc, node)
         push!(get_children(node), child_node)
     end
@@ -294,6 +292,17 @@ function expand_node!(node::MCTSNode{S, T, N}, config::MCTSConfig) where {S, T, 
     end
 
     node.unsolved_children_count = length(get_children(node))
+end
+
+function _mcts_child_polydiscs(polydisc::ValuationPolydisc, config::MCTSConfig)
+    # Strict MCTS uses degree-one refinements across all coordinates.
+    child_polydiscs = children(polydisc, config.strict ? 1 : config.degree)
+    max_children = config.max_children
+    if !isnothing(max_children) && length(child_polydiscs) > max_children
+        indices = randperm(length(child_polydiscs))[1:max_children]
+        return child_polydiscs[indices]
+    end
+    return child_polydiscs
 end
 
 @doc raw"""
@@ -732,6 +741,62 @@ function mcts_descent(
     return best_polydisc, state, converged
 end
 
+mutable struct _FlattenedMCTSState{P}
+    dag::FlattenedDag{P, FlattenedMCTSNode{P}}
+    root::FlattenedMCTSNode{P}
+    step_count::Int
+end
+
+function _reset_flattened_root!(state::_FlattenedMCTSState, param::ValuationPolydisc)
+    empty!(get_nodes(state.dag))
+    return state.root = mk_node(state.dag, param)
+end
+
+function _minimum_mcts_loss(dag::FlattenedDag, node::FlattenedMCTSNode)
+    loss = something(get_evaluation(node), Inf)
+    best_loss = isnan(loss) ? Inf : loss
+    for child in get_children(dag, node)
+        best_loss = min(best_loss, _minimum_mcts_loss(dag, child))
+    end
+    return best_loss
+end
+
+function mcts_descent(
+        loss::Loss, param::P, state::_FlattenedMCTSState{P}, config::MCTSConfig
+) where {P <: ValuationPolydisc}
+    dag = state.dag
+    root = state.root
+    if get_state(root) != param
+        root = _reset_flattened_root!(state, param)
+    end
+
+    expand_state = p -> _mcts_child_polydiscs(p, config)
+    evaluate_loss = node -> loss.eval([get_state(node)])[1]
+    is_expanded(root) || expand!(dag, root; expand_state)
+    converged = is_terminal(root)
+    if converged
+        if isnothing(get_evaluation(root))
+            set_evaluation!(root, Float64(evaluate_loss(root)))
+        end
+        best_node = root
+    else
+        run_mcts(dag, root, config.num_simulations;
+            exploration_constant = config.exploration_constant,
+            expand_state, evaluate_node = evaluate_loss, value_transform = config.value_transform)
+        best_node = argmin(child -> _minimum_mcts_loss(dag, child), get_children(dag, root))
+    end
+
+    best_polydisc = get_state(best_node)
+    if config.persist_tree
+        restrict_to_span!(dag, best_node)
+        state.root = best_node
+    else
+        _reset_flattened_root!(state, best_polydisc)
+    end
+    state.step_count += 1
+    return best_polydisc, state, converged
+end
+
 @doc raw"""
     mcts_descent_init(param::ValuationPolydisc{S,T,N}, loss::Loss, config::MCTSConfig=MCTSConfig()) where {S,T,N}
 
@@ -750,9 +815,13 @@ function mcts_descent_init(
         loss::Loss,
         config::MCTSConfig = MCTSConfig()
 ) where {S, T, N}
-    # Initialize state
-    root = MCTSNode(param)
-    state = MCTSState{S, T, N}(root, config.start_branch, 0)
+    if config.use_flattened_tree
+        @req config.selection_mode == BestLoss "Flattened MCTS requires selection_mode=BestLoss"
+        dag = mk_empty_flattened_dag(typeof(param), FlattenedMCTSNode{typeof(param)})
+        state = _FlattenedMCTSState(dag, mk_node(dag, param), 0)
+    else
+        state = MCTSState{S, T, N}(MCTSNode(param), config.start_branch, 0)
+    end
 
     return OptimSetup(
         loss,

@@ -49,6 +49,51 @@ using NonArchimedeanMachineLearning
     end
 end
 
+@testset "Flattened polydisc MCTS" begin
+    K = PadicField(2, 2)
+    initial = ValuationPolydisc([K(0)], [0])
+    first_branch, best_branch = children(initial)
+    target = last(children(best_branch))
+    # The best branch has a worse immediate loss and contains the best terminal point.
+    objective(p) = p == target ? 0.0 : (p == first_branch ? 1.0 : 5.0)
+    loss = Loss(params -> map(objective, params), nothing)
+
+    @test MCTSConfig(use_flattened_tree = true).selection_mode == BestLoss
+    @test_throws ArgumentError mcts_descent_init(initial, loss,
+        MCTSConfig(use_flattened_tree = true, selection_mode = VisitCount))
+
+    for persist_tree in (true, false)
+        config = MCTSConfig(use_flattened_tree = true, num_simulations = 20,
+            value_transform = identity, persist_tree = persist_tree)
+        optim = mcts_descent_init(initial, loss, config)
+        initial_root = optim.state.root
+
+        @test !step!(optim)
+        @test optim.param == best_branch
+        @test isempty(get_parents(optim.state.dag, optim.state.root))
+        @test all(node -> node !== initial_root, get_nodes(optim.state.dag))
+        if persist_tree
+            @test get_evaluation(optim.state.root) == 5.0
+            @test get_evaluation.(get_children(optim.state.dag, optim.state.root)) == [5.0, 0.0]
+        else
+            @test get_visits(optim.state.root) == 0
+            @test isempty(get_children(optim.state.dag, optim.state.root))
+        end
+
+        @test !step!(optim)
+        @test optim.param == target
+        @test step!(optim)
+        @test optim.param == target
+    end
+
+    config = MCTSConfig(use_flattened_tree = true, num_simulations = 1, max_children = 1)
+    optim = mcts_descent_init(initial, loss, config)
+    initial_root = optim.state.root
+    @test !step!(optim)
+    @test length(get_children(initial_root)) == 1
+    @test get_visits(optim.state.root) == 1
+end
+
 struct BoolTree
     n::Vector{Bool}
 end

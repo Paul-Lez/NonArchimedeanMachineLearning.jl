@@ -280,7 +280,7 @@ end
     is_solved::Bool=false
     # Whether or not the node is expanded
     is_expanded::Bool=false
-    # The value of the node, as computed by the evaluation function
+    # The raw evaluation, before applying the value transform.
     # For now, initialised as nothing. 
     evaluation::Union{Float64, Nothing}=nothing
 end
@@ -321,14 +321,16 @@ set_evaluation!(state::FlattenedMCTSNode{S}, new_evaluation::Float64) where S = 
 
 
 @doc raw"""
-    expand!(dag::FlattenedDag, node)
+    expand!(dag::FlattenedDag, node; expand_state=Oscar.expand)
 
-Add child nodes from `Oscar.expand(get_state(node))` and mark `node` as expanded.
+Add child nodes from `expand_state(get_state(node))` and mark `node` as expanded.
 When the expansion yields no child states, mark the node as terminal and solved.
 """
-function expand!(dag::FlattenedDag{S, T}, node::T) where {S, T<:AbstractNode{S}}
+function expand!(
+        dag::FlattenedDag{S, T}, node::T; expand_state = Oscar.expand
+) where {S, T<:AbstractNode{S}}
     check_node(dag, node)
-    child_states = Oscar.expand(get_state(node))
+    child_states = expand_state(get_state(node))
     if get_static_size(dag)
         child_states = collect(child_states)
         length(child_states) <= count(isnothing, get_nodes(dag)) ||
@@ -413,23 +415,28 @@ function backpropagate!(dag::FlattenedDag{S, T}, node::T, value::Float64) where 
 end
 
 """
-    run_mcts(dag::FlattenedDag, root, num_simulations; exploration_constant=1.41)
+    run_mcts(dag::FlattenedDag, root, num_simulations; exploration_constant=1.41,
+        expand_state=Oscar.expand, evaluate_node=evaluate, value_transform=identity)
 
 Run up to `num_simulations` simulations, stopping early when `root` is solved.
-Extend `NonArchimedeanMachineLearning.evaluate` for the node's state type to provide a
-scalar evaluation convertible to `Float64`.
+Store the scalar from `evaluate_node(node)` as the node's raw evaluation and backpropagate
+the transformed value. By default, `evaluate_node` calls
+`NonArchimedeanMachineLearning.evaluate` on the node's state.
 """
 function run_mcts(
         dag::FlattenedDag{S, FlattenedMCTSNode{S}}, root::FlattenedMCTSNode{S}, num_simulations::Int;
-        exploration_constant::Float64=1.41
+        exploration_constant::Float64 = 1.41, expand_state = Oscar.expand,
+        evaluate_node = evaluate, value_transform = identity
     ) where S
     check_node(dag, root)
     for _ in 1:num_simulations
         is_solved(root) && break
         node = select_path(dag, root; exploration_constant)
-        value = Float64(evaluate(node))
-        is_expanded(node) || expand!(dag, node)
-        set_evaluation!(node, value)
+        evaluation = evaluate_node(node)
+        value = Float64(value_transform(evaluation))
+        raw_evaluation = Float64(evaluation)
+        is_expanded(node) || expand!(dag, node; expand_state)
+        set_evaluation!(node, raw_evaluation)
         backpropagate!(dag, node, value)
     end
 end

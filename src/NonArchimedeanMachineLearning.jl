@@ -14,6 +14,7 @@ module NonArchimedeanMachineLearning
 using Oscar
 using LinearAlgebra
 using Printf
+using Random: randperm
 using Combinatorics
 using DataStructures: PriorityQueue
 
@@ -30,10 +31,10 @@ include("optimization/optimizers/greedy_descent.jl")
 include("optimization/optimizers/random_descent.jl")
 include("optimization/loss.jl")
 include("optimization/optimizers/tree_search/value_transforms.jl")
+include("optimization/optimizers/tree_search/tree.jl")
 include("optimization/optimizers/tree_search/mcts.jl")
 include("optimization/optimizers/tree_search/doo.jl")
 include("optimization/optimizers/tree_search/dag_mcts.jl")
-include("optimization/optimizers/tree_search/tree.jl")
 include("statistics/frechet.jl")
 include("statistics/least_squares.jl")
 include("visualization/loss_landscape.jl")
