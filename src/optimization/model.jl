@@ -200,26 +200,24 @@ end
 
 function set_abstract_model_variable(m::AbstractModel{S},
         val::ValuationPolydisc{S, T, N1},
-        param::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N2}) where {
-        S, P, Prec, T, N1, N2}
+        param::ValuationPolydisc{PadicValuedFieldElem, T, N2}) where {S, T, N1, N2}
     unwrapped_param_center = tuple([vp.elem for vp in param.center]...)
     unwrapped_param = ValuationPolydisc{S, T, N2}(unwrapped_param_center, param.radius)
     return set_abstract_model_variable(m, val, unwrapped_param)
 end
 
 function set_abstract_model_variable(m::AbstractModel{S},
-        val::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N1},
-        param::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N2}) where {
-        S, P, Prec, T, N1, N2}
+        val::ValuationPolydisc{PadicValuedFieldElem, T, N1},
+        param::ValuationPolydisc{PadicValuedFieldElem, T, N2}) where {S, T, N1, N2}
     keys = getkeys(m)
-    VFP = ValuedFieldPoint{P, Prec, S}
     abstract_model_variable_radius = Vector{T}([m.param_info[i] ? val.radius[keys[i]] :
                                                 param.radius[keys[i]]
                                                 for i in Base.eachindex(m.param_info)])
-    abstract_model_variable_center = Vector{VFP}([m.param_info[i] ? val.center[keys[i]] :
-                                                  param.center[keys[i]]
-                                                  for i in Base.eachindex(m.param_info)])
-    return ValuationPolydisc{VFP, T, N1 + N2}(
+    abstract_model_variable_center = Vector{PadicValuedFieldElem}(
+        [m.param_info[i] ? val.center[keys[i]] :
+         param.center[keys[i]]
+         for i in Base.eachindex(m.param_info)])
+    return ValuationPolydisc{PadicValuedFieldElem, T, N1 + N2}(
         tuple(abstract_model_variable_center...),
         tuple(abstract_model_variable_radius...)
     )
@@ -628,7 +626,7 @@ data and parameter variables.
 
 # Type Parameters
 - `FS`: Function coefficient type
-- `PS`: Parameter coefficient type (may differ from FS due to ValuedFieldPoint wrapping)
+- `PS`: Parameter coefficient type (may differ from FS due to PadicValuedFieldElem wrapping)
 - `T`: Radius type
 - `N1`: Dimension of data polydisc
 - `N2`: Dimension of parameter polydisc
@@ -672,21 +670,15 @@ function batch_evaluate_init(m::AbstractModel{S}, ::Type{ValuationPolydisc{
 end
 
 @doc raw"""
-    batch_evaluate_init(m::AbstractModel{S}, ::Type{ValuationPolydisc{ValuedFieldPoint{P,Prec,S},T,N}}) where {S,P,Prec,T,N}
+    batch_evaluate_init(m::AbstractModel{S}, ::Type{ValuationPolydisc{PadicValuedFieldElem,T,N}}) where {S,T,N}
 
-Lifting evaluator: when the model uses type `S` but data uses `ValuedFieldPoint{P,Prec,S}`,
-eagerly lift the function to ValuedFieldPoint at evaluator creation time.
-
-This avoids runtime type conversion on every evaluation call. The function-level
-`batch_evaluate_init` methods handle the coefficient lifting (e.g. converting
-`LinearPolynomial{S}` coefficients to `ValuedFieldPoint{P,Prec,S}`).
+Lifting evaluator: when the model uses type `S` but data uses `PadicValuedFieldElem`,
+eagerly lift the function to PadicValuedFieldElem at evaluator creation time.
 """
 function batch_evaluate_init(m::AbstractModel{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    fun_eval = batch_evaluate_init(m.fun, ValuationPolydisc{VFP, T, N})
-    return ModelEvaluator{S, VFP, T, 0, 0, typeof(fun_eval)}(m, fun_eval)
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    fun_eval = batch_evaluate_init(m.fun, ValuationPolydisc{PadicValuedFieldElem, T, N})
+    return ModelEvaluator{S, PadicValuedFieldElem, T, 0, 0, typeof(fun_eval)}(m, fun_eval)
 end
 
 # Callable for (data, param) -> Float64

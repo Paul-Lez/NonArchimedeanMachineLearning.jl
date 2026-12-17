@@ -19,7 +19,9 @@ using DataStructures: PriorityQueue
 
 # Include all source files
 include("basic/valuation.jl")
-include("basic/valued_point.jl")
+include("basic/valued_field_elem.jl")
+include("basic/valued_field_elem_padic.jl")
+include("basic/valued_field_elem_puiseux.jl")
 include("basic/polydisc.jl")
 include("basic/tangent_vector.jl")
 include("basic/functions.jl")
@@ -44,9 +46,9 @@ include("utils/docs.jl")
 # From basic/valuation.jl
 export valuation, unit
 
-# From basic/valued_point.jl
-export ValuedFieldPoint
-export unwrap, lift
+# From basic/valued_field_elem*.jl
+export ValuedFieldElem, PadicValuedFieldElem, PuiseuxSeriesValuedFieldElem
+export unwrap
 # Note: prime and precision are exported via polydisc.jl (prime) and Base (precision)
 
 # From basic/polydisc.jl

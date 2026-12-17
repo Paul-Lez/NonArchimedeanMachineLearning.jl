@@ -119,7 +119,7 @@ end
         @test mpe.grad([tangent]) == [[-3 / 8]]
     end
 
-    @testset "ValuedFieldPoint polydisc overloads use lifted typed evaluators" begin
+    @testset "PadicValuedFieldElem polydisc overloads use lifted typed evaluators" begin
         data = [
             (ValuationPolydisc([K(1)], [1]), 0.0),
             (ValuationPolydisc([K(3)], [1]), 0.0)

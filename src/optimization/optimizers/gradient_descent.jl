@@ -30,12 +30,12 @@ function gradient_param(
     return partial_gradient(m.fun, new_v, grad_indices)
 end
 
-# VFP lifting: unwrap ValuedFieldPoint types and delegate
+# VFP lifting: unwrap PadicValuedFieldElem types and delegate
 function gradient_param(
         m::AbstractModel{S},
-        val::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N1},
-        v::ValuationTangent{ValuedFieldPoint{P, Prec, S}, T, N2}
-) where {S, P, Prec, T, N1, N2}
+        val::ValuationPolydisc{PadicValuedFieldElem, T, N1},
+        v::ValuationTangent{PadicValuedFieldElem, T, N2}
+) where {S, T, N1, N2}
     unwrapped_val = ValuationPolydisc{S, T, N1}(unwrap(val.center), val.radius)
     unwrapped_point = ValuationPolydisc{S, T, N2}(unwrap(v.point.center), v.point.radius)
     unwrapped_direction = ValuationPolydisc{S, T, N2}(unwrap(v.direction.center), v.direction.radius)

@@ -5,7 +5,7 @@ using NonArchimedeanMachineLearning
 @testset "Typed evaluators with wrapped coordinates" begin
     K = PadicField(2, 20)
     R, (x, y) = polynomial_ring(K, ["x", "y"])
-    VFP = ValuedFieldPoint{2, 20, PadicFieldElem}
+    VFP = PadicValuedFieldElem
     PT = ValuationPolydisc{VFP, Int, 2}
     linear = LinearPolynomial(VFP.([K(3), K(2)]), VFP(K(1)))
     second = LinearPolynomial(VFP.([K(1), K(1)]), VFP(K(2)))
@@ -40,22 +40,22 @@ end
     prec = 20                                                                
     K = PadicField(2, prec)                                                  
                                                                              
-    VP = ValuationPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 2}
+    VP = ValuationPolydisc{PadicValuedFieldElem, Int64, 2}
                                                                              
     poly = LinearPolynomial(                                                 
-        [ValuedFieldPoint(K(3)), ValuedFieldPoint(K(2))],                    
-        ValuedFieldPoint(K(1))                                               
+        [PadicValuedFieldElem(K(3)), PadicValuedFieldElem(K(2))],                    
+        PadicValuedFieldElem(K(1))                                               
     )                                                                        
                                                                              
     evaluator = batch_evaluate_init(poly, VP)                                
                                                                              
     p1 = ValuationPolydisc(                                                  
-        [ValuedFieldPoint(K(1)), ValuedFieldPoint(K(2))],                    
+        [PadicValuedFieldElem(K(1)), PadicValuedFieldElem(K(2))],                    
         [0, 0]                                                               
     )                                                                        
                                                                              
     p2 = ValuationPolydisc(                                                  
-        [ValuedFieldPoint(K(2)), ValuedFieldPoint(K(3))],                    
+        [PadicValuedFieldElem(K(2)), PadicValuedFieldElem(K(3))],                    
         [0, 0]
     )
     points = [p1, p2]
@@ -76,8 +76,8 @@ end
     end
     @testset "Composite evaluators support batches" begin
         poly2 = LinearPolynomial(
-            [ValuedFieldPoint(K(1)), ValuedFieldPoint(K(1))],
-            ValuedFieldPoint(K(2))
+            [PadicValuedFieldElem(K(1)), PadicValuedFieldElem(K(1))],
+            PadicValuedFieldElem(K(2))
         )
         composed = LinearAbsolutePolynomialSum([poly, poly2])
         composed_evaluator = batch_evaluate_init(composed, VP)

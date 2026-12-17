@@ -18,8 +18,9 @@ using NonArchimedeanMachineLearning
 
     @testset "Fréchet Mean of p-adic Vectors" begin
         # Test 1: Fréchet mean of p-adic vectors
-        result = frechet_mean([[K(1), K(2)], [K(2), K(5)], [K(29), K(32)]])
-        @test result == [K(2), K(5)]
+        wrap = x -> PadicValuedFieldElem.(x)
+        result = frechet_mean([wrap([K(1), K(2)]), wrap([K(2), K(5)]), wrap([K(29), K(32)])])
+        @test result == wrap([K(2), K(5)])
     end
 
     @testset "Fréchet Mean of Polydiscs" begin

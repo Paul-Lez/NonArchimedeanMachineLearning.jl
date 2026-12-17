@@ -18,7 +18,7 @@ function _make_loss(K)
     R, x = polynomial_ring(K, ["x"])
     poly = AbsolutePolynomialSum([x[1]^2])
     batch_eval = batch_evaluate_init(poly, ValuationPolydisc{
-        ValuedFieldPoint{2, 20, PadicFieldElem}, Int64, 1})
+        PadicValuedFieldElem, Int64, 1})
     Loss(
         batch_eval,
         vs -> directional_derivative(batch_eval, vs)

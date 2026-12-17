@@ -3,7 +3,7 @@ Frechet mean routines for valued points and valuation polydiscs.
 """
 
 @doc raw"""
-    frechet_mean(X::Vector{Vector{PadicFieldElem}})
+    frechet_mean(X::Vector{Vector{PadicValuedFieldElem}})
 
 Compute the Fréchet mean of a collection of p-adic vectors.
 
@@ -11,20 +11,20 @@ Computes the Fréchet mean with respect to the ``\ell^1``-metric on ``\mathcal{B
 minimizing ``\sum_{i} d(x, x_i)`` coordinatewise.
 
 # Arguments
-- `X::Vector{Vector{PadicFieldElem}}`: Collection of p-adic vectors
+- `X::Vector{Vector{PadicValuedFieldElem}}`: Collection of p-adic vectors
 
 # Returns
-`Vector{PadicFieldElem}`: The Fréchet mean vector
+`Vector{PadicValuedFieldElem}`: The Fréchet mean vector
 
 # Algorithm
 For each coordinate, selects the sample point that minimizes the sum of distances to
 all other points in that coordinate.
 """
-function frechet_mean(X::Vector{Vector{PadicFieldElem}})
+function frechet_mean(X::Vector{Vector{PadicValuedFieldElem}})
     A = transpose(hcat(X...))
-    mean = Vector{PadicFieldElem}()
+    mean = Vector{PadicValuedFieldElem}()
     for j in Base.axes(A, 2)
-        loss = (x::PadicFieldElem) -> sum([abs(x - A[i, j]) for i in Base.axes(A, 1)])
+        loss = (x::PadicValuedFieldElem) -> sum([abs(x - A[i, j]) for i in Base.axes(A, 1)])
         # surely there's a cleaner way of doing this.
         min, i = findmin(loss, [A[i, j] for i in Base.axes(A, 1)])
         push!(mean, A[i, j])

@@ -24,7 +24,7 @@ using Oscar
     loss = MSE_loss_init(model, data)
 
     # Initial parameter: start at a = 0
-    # Use explicit tuple constructor to avoid auto-wrapping to ValuedFieldPoint,
+    # Use explicit tuple constructor to avoid auto-wrapping to PadicValuedFieldElem,
     # which would cause a type mismatch with the PadicFieldElem evaluators
     param = ValuationPolydisc{PadicFieldElem, Int, 1}((K(0),), (0,))
 

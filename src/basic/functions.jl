@@ -605,7 +605,7 @@ Separates the mathematical function definition (`PolydiscFunction`) from the
 callable evaluator. The evaluator type records `S`, `T`, and `N`.
 
 # Type Parameters
-- `S`: Coefficient type (e.g., ValuedFieldPoint{P,Prec,PadicFieldElem})
+- `S`: Coefficient type (e.g., PadicValuedFieldElem)
 - `T`: Radius type (typically Int)
 - `N`: Dimension of polydisc space
 
@@ -811,7 +811,7 @@ the concrete evaluator type instead of closing over an untyped function.
 # Example
 ```julia
 f = LinearPolynomial([K(1), K(2)], K(0))
-eval = batch_evaluate_init(f, ValuationPolydisc{ValuedFieldPoint{2,20,PadicFieldElem},Int,2})
+eval = batch_evaluate_init(f, ValuationPolydisc{PadicValuedFieldElem,Int,2})
 scalar_result = eval(some_polydisc)
 batch_result = eval([some_polydisc])
 ```
@@ -1162,29 +1162,29 @@ function partial_gradient(f, v::ValuationTangent{S, T, N}, gradient_indices) whe
 end
 
 #=============================================================================
- Lifting Adapters for ValuedFieldPoint Integration
+ Lifting Adapters for PadicValuedFieldElem Integration
 
- When a PolydiscFunction{S} is used with a ValuationPolydisc{ValuedFieldPoint{P,Prec,S}},
- these adapters bridge the type gap. They work for any coefficient type S, not just
- PadicFieldElem, provided that S has the right methods (valuation, abs, etc).
+ When a PolydiscFunction{PadicFieldElem} is used with a
+ ValuationPolydisc{PadicValuedFieldElem}, these adapters bridge the type
+ gap by unwrapping the polydisc center before delegating to the standard methods.
 =============================================================================#
 
 @doc raw"""
-    evaluate(fun::PolydiscFunction{S}, var::ValuationPolydisc{ValuedFieldPoint{P,Prec,S},T,N}) where {S,P,Prec,T,N}
+    evaluate(fun::PolydiscFunction{PadicFieldElem}, var::ValuationPolydisc{PadicValuedFieldElem,T,N}) where {T,N}
 
-Lifting adapter: evaluate a function with coefficients of type `S` on a polydisc with `ValuedFieldPoint{P,Prec,S}` coordinates.
+Lifting adapter: evaluate a function with p-adic coefficients on a polydisc with
+`PadicValuedFieldElem` coordinates.
 Unwraps the polydisc and delegates to the standard evaluate method.
 """
-function evaluate(fun::PolydiscFunction{S},
-        var::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}) where {S, P, Prec, T, N}
-    unwrapped_polydisc = ValuationPolydisc{S, T, N}(var.center |> unwrap, var.radius)
+function evaluate(fun::PolydiscFunction{PadicFieldElem},
+        var::ValuationPolydisc{PadicValuedFieldElem, T, N}) where {T, N}
+    unwrapped_polydisc = ValuationPolydisc{PadicFieldElem, T, N}(var.center |> unwrap, var.radius)
     return evaluate(fun, unwrapped_polydisc)
 end
 
 function batch_evaluate_init(poly::LinearPolynomial{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    VFP = PadicValuedFieldElem
     new_coeffs = [VFP(c) for c in poly.coefficients]
     new_const = VFP(poly.constant)
     new_poly = LinearPolynomial(new_coeffs, new_const)
@@ -1192,9 +1192,8 @@ function batch_evaluate_init(poly::LinearPolynomial{S},
 end
 
 function batch_evaluate_init(f::LinearAbsolutePolynomialSum{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    VFP = PadicValuedFieldElem
     new_polys = Vector{LinearPolynomial{VFP}}()
     for poly in f.polys
         new_coeffs = [VFP(c) for c in poly.coefficients]
@@ -1206,13 +1205,12 @@ function batch_evaluate_init(f::LinearAbsolutePolynomialSum{S},
 end
 
 function batch_evaluate_init(f::Constant{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    return ConstantEvaluator{ValuedFieldPoint{P, Prec, S}, T, N}(Float64(f.value))
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    return ConstantEvaluator{PadicValuedFieldElem, T, N}(Float64(f.value))
 end
 
 # Evaluates a polynomial over the underlying field at polydiscs whose centers
-# are `ValuedFieldPoint`s, by unwrapping the centers and delegating to `inner`.
+# are `PadicValuedFieldElem`s, by unwrapping the centers and delegating to `inner`.
 struct LiftedMPolyEvaluator{
     VFP, T, N, E <: PolydiscFunctionEvaluator
 } <: PolydiscFunctionEvaluator{VFP, T, N}
@@ -1220,25 +1218,21 @@ struct LiftedMPolyEvaluator{
 end
 
 function (eval::LiftedMPolyEvaluator{
-        ValuedFieldPoint{P, Prec, S}, T, N, E
-    })(p::ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}) where {
-        P, Prec, S, T, N, E}
-    unwrapped = ValuationPolydisc{S, T, N}(p.center |> unwrap, p.radius)
+        PadicValuedFieldElem, T, N, E
+    })(p::ValuationPolydisc{PadicValuedFieldElem, T, N}) where {T, N, E}
+    unwrapped = ValuationPolydisc{PadicFieldElem, T, N}(p.center |> unwrap, p.radius)
     return eval.inner(unwrapped)
 end
 
 function batch_evaluate_init(poly::AbstractAlgebra.Generic.MPoly{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
     inner = batch_evaluate_init(poly, ValuationPolydisc{S, T, N})
-    return LiftedMPolyEvaluator{VFP, T, N, typeof(inner)}(inner)
+    return LiftedMPolyEvaluator{PadicValuedFieldElem, T, N, typeof(inner)}(inner)
 end
 
 function batch_evaluate_init(f::AbsolutePolynomialSum{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    VFP = PadicValuedFieldElem
     evaluators = [batch_evaluate_init(poly, ValuationPolydisc{VFP, T, N})
                   for poly in f.polys]
     E = eltype(evaluators)
@@ -1246,65 +1240,53 @@ function batch_evaluate_init(f::AbsolutePolynomialSum{S},
 end
 
 function batch_evaluate_init(f::Add{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     left = batch_evaluate_init(f.left, PT)
     right = batch_evaluate_init(f.right, PT)
-    return AddEvaluator{VFP, T, N, typeof(left), typeof(right)}(left, right)
+    return AddEvaluator{PadicValuedFieldElem, T, N, typeof(left), typeof(right)}(left, right)
 end
 
 function batch_evaluate_init(f::Sub{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     left = batch_evaluate_init(f.left, PT)
     right = batch_evaluate_init(f.right, PT)
-    return SubEvaluator{VFP, T, N, typeof(left), typeof(right)}(left, right)
+    return SubEvaluator{PadicValuedFieldElem, T, N, typeof(left), typeof(right)}(left, right)
 end
 
 function batch_evaluate_init(f::Mul{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     left = batch_evaluate_init(f.left, PT)
     right = batch_evaluate_init(f.right, PT)
-    return MulEvaluator{VFP, T, N, typeof(left), typeof(right)}(left, right)
+    return MulEvaluator{PadicValuedFieldElem, T, N, typeof(left), typeof(right)}(left, right)
 end
 
 function batch_evaluate_init(f::Div{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     top = batch_evaluate_init(f.top, PT)
     bottom = batch_evaluate_init(f.bottom, PT)
-    return DivEvaluator{VFP, T, N, typeof(top), typeof(bottom)}(top, bottom)
+    return DivEvaluator{PadicValuedFieldElem, T, N, typeof(top), typeof(bottom)}(top, bottom)
 end
 
 function batch_evaluate_init(f::SMul{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     right = batch_evaluate_init(f.right, PT)
-    return SMulEvaluator{VFP, T, N, typeof(right)}(Float64(f.left), right)
+    return SMulEvaluator{PadicValuedFieldElem, T, N, typeof(right)}(Float64(f.left), right)
 end
 
 function batch_evaluate_init(f::Comp{S},
-        ::Type{ValuationPolydisc{ValuedFieldPoint{P, Prec, S}, T, N}}) where {
-        S, P, Prec, T, N}
-    VFP = ValuedFieldPoint{P, Prec, S}
-    PT = ValuationPolydisc{VFP, T, N}
+        ::Type{ValuationPolydisc{PadicValuedFieldElem, T, N}}) where {S, T, N}
+    PT = ValuationPolydisc{PadicValuedFieldElem, T, N}
     inner = batch_evaluate_init(f.right, PT)
-    return CompEvaluator{VFP, T, N, typeof(f.left), typeof(inner)}(f.left, inner)
+    return CompEvaluator{PadicValuedFieldElem, T, N, typeof(f.left), typeof(inner)}(f.left, inner)
 end
 
 function directional_derivative(fun::PolydiscFunction{S},
-        v::ValuationTangent{ValuedFieldPoint{P, Prec, S}, T, N}) where {S, P, Prec, T, N}
+        v::ValuationTangent{PadicValuedFieldElem, T, N}) where {S, T, N}
     unwrapped_point = ValuationPolydisc{S, T, N}(v.point.center |> unwrap, v.point.radius)
     unwrapped_direction = ValuationPolydisc{S, T, N}(v.direction.center |> unwrap, v.direction.radius)
     unwrapped_tangent = ValuationTangent{S, T, N}(unwrapped_point, unwrapped_direction, v.magnitude)
@@ -1312,7 +1294,7 @@ function directional_derivative(fun::PolydiscFunction{S},
 end
 
 function directional_derivative(poly::AbstractAlgebra.Generic.MPoly{S},
-        v::ValuationTangent{ValuedFieldPoint{P, Prec, S}, T, N}) where {S, P, Prec, T, N}
+        v::ValuationTangent{PadicValuedFieldElem, T, N}) where {S, T, N}
     unwrapped_point = ValuationPolydisc{S, T, N}(v.point.center |> unwrap, v.point.radius)
     unwrapped_direction = ValuationPolydisc{S, T, N}(v.direction.center |> unwrap, v.direction.radius)
     unwrapped_tangent = ValuationTangent{S, T, N}(unwrapped_point, unwrapped_direction, v.magnitude)
@@ -1407,12 +1389,11 @@ function directional_derivative(eval::MPolyEvaluator{S, T, N}, v::ValuationTange
 end
 
 function directional_derivative(eval::LiftedMPolyEvaluator{
-        ValuedFieldPoint{P, Prec, S}, T, N, E
-    }, v::ValuationTangent{ValuedFieldPoint{P, Prec, S}, T, N}) where {
-        P, Prec, S, T, N, E}
-    unwrapped_point = ValuationPolydisc{S, T, N}(v.point.center |> unwrap, v.point.radius)
-    unwrapped_direction = ValuationPolydisc{S, T, N}(v.direction.center |> unwrap, v.direction.radius)
-    unwrapped_tangent = ValuationTangent{S, T, N}(
+        PadicValuedFieldElem, T, N, E
+    }, v::ValuationTangent{PadicValuedFieldElem, T, N}) where {T, N, E}
+    unwrapped_point = ValuationPolydisc{PadicFieldElem, T, N}(v.point.center |> unwrap, v.point.radius)
+    unwrapped_direction = ValuationPolydisc{PadicFieldElem, T, N}(v.direction.center |> unwrap, v.direction.radius)
+    unwrapped_tangent = ValuationTangent{PadicFieldElem, T, N}(
         unwrapped_point, unwrapped_direction, v.magnitude)
     return directional_derivative(eval.inner, unwrapped_tangent)
 end

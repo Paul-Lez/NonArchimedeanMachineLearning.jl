@@ -104,12 +104,12 @@ using NonArchimedeanMachineLearning
               NAML.set_abstract_model_variable(model, data_point, new_param)
     end
 
-    @testset "typed ValuedFieldPoint model evaluator" begin
+    @testset "typed PadicValuedFieldElem model evaluator" begin
         public_data = ValuationPolydisc([K(1), K(2)], [1, 2])
         public_param = ValuationPolydisc([K(3), K(4)], [3, 4])
         typed_eval = batch_evaluate_init(
             model,
-            ValuationPolydisc{ValuedFieldPoint{2, 20, PadicFieldElem}, Int, 4}
+            ValuationPolydisc{PadicValuedFieldElem, Int, 4}
         )
 
         @test typed_eval(public_data, public_param) == 1.0
