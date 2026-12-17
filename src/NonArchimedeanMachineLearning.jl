@@ -48,7 +48,7 @@ export valuation, unit
 
 # From basic/valued_field_elem*.jl
 export ValuedFieldElem, PadicValuedFieldElem, PuiseuxSeriesValuedFieldElem
-export unwrap, lift
+export unwrap
 # Note: prime and precision are exported via polydisc.jl (prime) and Base (precision)
 
 # From basic/polydisc.jl

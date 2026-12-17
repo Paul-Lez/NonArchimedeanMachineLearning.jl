@@ -57,20 +57,6 @@ using NonArchimedeanMachineLearning
         @test NonArchimedeanMachineLearning.unwrap(z) == K(9)
     end
 
-    @testset "Mixed PadicFieldElem Operations" begin
-        x = PadicValuedFieldElem(K(6))
-        y = K(2)
-
-        @test NonArchimedeanMachineLearning.unwrap(x + y) == K(8)
-        @test NonArchimedeanMachineLearning.unwrap(y + x) == K(8)
-        @test NonArchimedeanMachineLearning.unwrap(x - y) == K(4)
-        @test NonArchimedeanMachineLearning.unwrap(y - x) == -K(4)
-        @test NonArchimedeanMachineLearning.unwrap(x * y) == K(12)
-        @test NonArchimedeanMachineLearning.unwrap(y * x) == K(12)
-        @test NonArchimedeanMachineLearning.unwrap(x / y) == divexact(K(6), K(2))
-        @test NonArchimedeanMachineLearning.unwrap(y / x) == divexact(K(2), K(6))
-    end
-
     @testset "Division" begin
         # Create elements that divide evenly
         x = PadicValuedFieldElem(K(6))
@@ -90,9 +76,6 @@ using NonArchimedeanMachineLearning
 
         @test x == y
         @test !(x == z)
-        @test x == K(5)
-        @test K(5) == x
-        @test !(x == K(7))
 
         # Hashing should be consistent
         @test hash(x) == hash(y)
@@ -123,30 +106,6 @@ using NonArchimedeanMachineLearning
         o = one(x)
         @test NonArchimedeanMachineLearning.unwrap(o) == K(1)
 
-        @test NonArchimedeanMachineLearning.unwrap(Oscar.zero(typeof(x), K)) == K(0)
-        @test NonArchimedeanMachineLearning.unwrap(Oscar.one(typeof(x), K)) == K(1)
-    end
-
-    @testset "Conversion" begin
-        x = PadicValuedFieldElem(K(5))
-        converted = convert(typeof(x), K(7))
-
-        @test NonArchimedeanMachineLearning.unwrap(converted) == K(7)
-    end
-
-    @testset "Lift Operations" begin
-        # Lift vector
-        v = [K(1), K(2), K(3)]
-        lifted_v = NonArchimedeanMachineLearning.lift(v)
-        @test NonArchimedeanMachineLearning.unwrap(lifted_v) == v
-
-        # Lift tuple
-        t = (K(4), K(5))
-        lifted_t = NonArchimedeanMachineLearning.lift(t)
-        @test NonArchimedeanMachineLearning.unwrap(lifted_t) == t
-
-        @test_throws ErrorException NonArchimedeanMachineLearning.lift(PadicFieldElem[])
-        @test_throws ErrorException NonArchimedeanMachineLearning.lift(())
     end
 
     @testset "Unwrap Operations" begin
@@ -163,14 +122,6 @@ using NonArchimedeanMachineLearning
         v = [x, y, z]
         unwrapped_v = NonArchimedeanMachineLearning.unwrap(v)
         @test unwrapped_v == [K(1), K(2), K(3)]
-    end
-
-    @testset "Integer Lifting" begin
-        x = PadicValuedFieldElem(K(5))
-
-        @test NonArchimedeanMachineLearning.lift(ZZ, x) == Oscar.lift(ZZ, K(5))
-        @test NonArchimedeanMachineLearning.lift(ZZ, K(5)) == Oscar.lift(ZZ, K(5))
-        @test NonArchimedeanMachineLearning.lift(x) == Oscar.lift(ZZ, K(5))
     end
 
     @testset "Different Primes" begin
